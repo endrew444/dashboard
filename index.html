@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Sensores em Tempo Real</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background-color: #f4f6f9;
+            color: #333;
+            margin: 0;
+        }
+        h1 { color: #1a73e8; }
+        .chart-container {
+            width: 90%;
+            max-width: 1000px;
+            margin-top: 25px;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <h1>Dashboard de Temperatura e Umidade 📈</h1>
+    <div class="chart-container">
+        <canvas id="sensorChart"></canvas>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // CONFIG DO FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSyD3byGicRXS6OTlhV2ULXiivKyosKsce28",
+            authDomain: "esp32x-f421c.firebaseapp.com",
+            databaseURL: "https://esp32x-f421c-default-rtdb.firebaseio.com",
+            projectId: "esp32x-f421c",
+            storageBucket: "esp32x-f421c.firebasestorage.app",
+            messagingSenderId: "222294731379",
+            appId: "1:222294731379:web:4c9de30ab45e87e6779806"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const leiturasRef = database.ref('leituras');
+
+        // CRIA O GRÁFICO
+        const ctx = document.getElementById('sensorChart').getContext('2d');
+        const sensorChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Temperatura (°C)',
+                        data: [],
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderWidth: 2,
+                        tension: 0.3
+                    },
+                    {
+                        label: 'Umidade (%)',
+                        data: [],
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        borderWidth: 2,
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                scales: { y: { beginAtZero: false } },
+                responsive: true,
+                plugins: {
+                    title: { display: true, text: 'Histórico de Leituras do Sensor DHT11' }
+                }
+            }
+        });
+
+        
+        function formatarHorarioBrasilia(timestamp) {
+            const ts = Number(timestamp);
+            const ms = ts < 1e12 ? ts * 1000 : ts; 
+            const dataUTC = new Date(ms);
+
+            const horarioBrasilia = new Date(dataUTC.getTime() + (9 * 60 * 60 * 1000));
+
+            return horarioBrasilia.toLocaleTimeString('pt-BR', {
+                hour12: false,
+                timeZone: 'America/Sao_Paulo'
+            });
+        }
+
+        // OUVIDOR DO FIREBASE
+        leiturasRef.orderByChild('timestamp').on('value', (snapshot) => {
+            if (!snapshot.exists()) {
+                sensorChart.data.labels = [];
+                sensorChart.data.datasets[0].data = [];
+                sensorChart.data.datasets[1].data = [];
+                sensorChart.update();
+                return;
+            }
+
+            const labels = [];
+            const temperaturas = [];
+            const umidades = [];
+
+            snapshot.forEach((childSnapshot) => {
+                const leitura = childSnapshot.val();
+                const horaFormatada = formatarHorarioBrasilia(leitura.timestamp);
+                labels.push(horaFormatada);
+                temperaturas.push(Number(leitura.temperatura) || 0);
+                umidades.push(Number(leitura.umidade) || 0);
+            });
+
+            sensorChart.data.labels = labels;
+            sensorChart.data.datasets[0].data = temperaturas;
+            sensorChart.data.datasets[1].data = umidades;
+            sensorChart.update();
+        });
+    </script>
+</body>
+</html>

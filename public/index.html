@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Sensores em Tempo Real</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background-color: #f4f6f9;
+            color: #333;
+            margin: 0;
+        }
+
+        h1 {
+            color: #1a73e8;
+        }
+
+        .chart-container {
+            width: 90%;
+            max-width: 1000px;
+            margin-top: 25px;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Dashboard de Temperatura e Umidade 📈</h1>
+    <div class="chart-container">
+        <canvas id="sensorChart"></canvas>
+    </div>
+
+    <!-- 1. Inclusão da Biblioteca Chart.js a partir de um CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- 2. Inclusão das Bibliotecas do Firebase (versão compatível para facilitar) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // 3. COLE AQUI O SEU OBJETO `firebaseConfig` DO PASSO 1
+        const firebaseConfig = {
+            apiKey: "AIzaSyAn44-kHFFUqqAlEHzJwEHdUo3uZcvofpI",
+            authDomain: "esp32y-24ab7.firebaseapp.com",
+            databaseURL: "https://esp32y-24ab7-default-rtdb.firebaseio.com",
+            projectId: "esp32y-24ab7",
+            storageBucket: "esp32y-24ab7.firebasestorage.app",
+            messagingSenderId: "157672696089",
+            appId: "1:157672696089:web:ff9d90ae91518451dbbd88"
+        };
+
+        // 4. Inicializa o Firebase e o Banco de Dados
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const leiturasRef = database.ref('leituras');
+
+        // 5. Configuração e Lógica do Gráfico
+        const ctx = document.getElementById('sensorChart').getContext('2d');
+        const sensorChart = new Chart(ctx, {
+            type: 'line', // Tipo de gráfico: linha
+            data: {
+                labels: [], // Eixo X: os horários das leituras
+                datasets: [{
+                    label: 'Temperatura (°C)',
+                    data: [], // Eixo Y: os valores de temperatura
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                    borderWidth: 2,
+                    tension: 0.3
+                }, {
+                    label: 'Umidade (%)',
+                    data: [], // Eixo Y: os valores de umidade
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderWidth: 2,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                scales: { y: { beginAtZero: false } },
+                responsive: true,
+                plugins: { title: { display: true, text: 'Histórico de Leituras do Sensor DHT11' } }
+            }
+        });
+
+        // 6. O "Ouvinte" Mágico do Firebase
+        // A função .on('value', ...) é executada uma vez no início e depois
+        // novamente toda vez que os dados em 'leituras' mudam.
+        leiturasRef.on('value', (snapshot) => {
+            const data = snapshot.val();
+            const labels = [];
+            const temperatures = [];
+            const humidities = [];
+
+            // Transforma os dados do Firebase em arrays que o gráfico entende
+            for (const key in data) {
+                const leitura = data[key];
+                // Formata o timestamp (que está em segundos) para um horário legível
+                labels.push(new Date(leitura.timestamp * 1000).toLocaleTimeString('pt-BR'));
+                temperatures.push(leitura.temperatura);
+                humidities.push(leitura.umidade);
+            }
+
+            // Atualiza os dados do gráfico
+            sensorChart.data.labels = labels;
+            sensorChart.data.datasets[0].data = temperatures; // Dataset de Temperatura
+            sensorChart.data.datasets[1].data = humidities;   // Dataset de Umidade
+            sensorChart.update(); // Manda o gráfico se redesenhar
+        });
+    </script>
+</body>
+
+</html>
